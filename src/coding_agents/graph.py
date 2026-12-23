@@ -9,9 +9,8 @@ from .test_runner import run_project_tests
 from .workspace import restore_files
 
 _READ_ONLY_PATTERNS = (
-    r"\bdo not\s+(?:modify|change|edit|write|create|delete)\b",
-    r"\bdon't\s+(?:modify|change|edit|write|create|delete)\b",
-    r"\b(?:analysis|read.only)[ -]only\b",
+    r"\b(?:read[ -]only|analysis[ -]only)\s+(?:project\s+)?(?:analysis|review|inspection)\b",
+    r"\b(?:perform|run|conduct|do)\s+(?:a\s+)?read[ -]only\b",
     r"\bonly\s+(?:analyse|analyze|review|inspect)\b",
 )
 
