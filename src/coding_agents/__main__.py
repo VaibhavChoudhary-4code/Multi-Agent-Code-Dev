@@ -27,7 +27,9 @@ def main() -> None:
     print(test_result.get("output") or test_result.get("reason", ""))
     print("\nREVIEW")
     print(result.get("review_feedback", ""))
-    print("\nSTATUS:", "Approved by reviewer" if result.get("approved") else "Not approved; inspect changes manually")
+    if result.get("rolled_back"):
+        print("\nChanges were rolled back because the review did not approve them.")
+    print("\nSTATUS:", "Approved by reviewer" if result.get("approved") else "Not approved; inspect the report")
 
 
 if __name__ == "__main__":
