@@ -15,7 +15,7 @@ def build_docker_command(command: list[str], root: Path, ecosystem: str) -> list
         "--network", "none",
         "--read-only",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=512m",
-        "--mount", f"type=bind,src={workspace},dst=/workspace,readonly",
+        "--mount", f"type=bind,src={workspace},dst=/workspace",
         "--workdir", "/workspace",
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges:true",
