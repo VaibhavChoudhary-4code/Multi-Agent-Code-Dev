@@ -3,7 +3,7 @@ from pathlib import PurePosixPath
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 
-from .config import OLLAMA_BASE_URL, OLLAMA_MODEL
+from .config import OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_NUM_CTX
 from .project_analyzer import format_project_context
 from .state import CodingState
 from .tools import (
@@ -15,7 +15,12 @@ from .tools import (
 )
 from .workspace import apply_file_changes
 
-llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL, temperature=0)
+llm = ChatOllama(
+    model=OLLAMA_MODEL,
+    base_url=OLLAMA_BASE_URL,
+    temperature=0,
+    num_ctx=OLLAMA_NUM_CTX,
+)
 
 DEFAULT_GUIDELINES = """
 Write clear, idiomatic, maintainable code that fits the existing project.
