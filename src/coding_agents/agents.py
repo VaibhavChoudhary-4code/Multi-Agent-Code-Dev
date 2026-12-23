@@ -84,7 +84,11 @@ def _parse_file_changes(output: str) -> dict[str, str]:
 
 def developer(state: CodingState) -> dict:
     snapshots = []
-    for name in select_relevant_files(state["task"], state["plan"]):
+    selected_files = list(dict.fromkeys([
+        *state.get("changed_files", []),
+        *select_relevant_files(state["task"], state["plan"]),
+    ]))
+    for name in selected_files:
         try:
             snapshots.append("--- " + name + " ---\n" + read_file(name)[:4000])
         except (OSError, UnicodeError, ValueError):
