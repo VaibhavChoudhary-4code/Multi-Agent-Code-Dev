@@ -9,15 +9,35 @@ from .tools import list_files, read_file, write_file
 
 llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL, temperature=0)
 
+DEFAULT_GUIDELINES = """
+Write clear, idiomatic, maintainable code that fits the existing project.
+Prefer the simplest correct solution. Avoid unnecessary abstractions and boilerplate.
+Use meaningful names and straightforward control flow.
+Keep comments sparse: explain non-obvious reasons or constraints, not obvious statements.
+Do not add decorative comments, repetitive docstrings, emojis, or AI-sounding filler.
+Do not reformat unrelated code. Add or update tests for changed behavior.
+Never claim tests passed unless they were actually run.
+"""
+
 
 def ask(system: str, prompt: str) -> str:
     response = llm.invoke([SystemMessage(content=system), HumanMessage(content=prompt)])
     return str(response.content)
 
 
+def project_guidelines() -> str:
+    try:
+        return read_file("AGENTS.md")
+    except (OSError, UnicodeError, ValueError):
+        return DEFAULT_GUIDELINES
+
+
 def planner(state: CodingState) -> dict:
-    plan = ask("You are a senior software architect. Create a concise ordered plan, identify files and tests. Do not write code.",
-               "Task:\n" + state["task"] + "\nWorkspace files:\n" + str(list_files()))
+    plan = ask(
+        "You are a senior software architect. Create a concise ordered plan, identify files "
+        "and tests. Do not write code.",
+        "Task:\n" + state["task"] + "\nWorkspace files:\n" + str(list_files()),
+    )
     return {"plan": plan, "iteration": 0, "approved": False, "review_feedback": ""}
 
 
@@ -28,12 +48,29 @@ def developer(state: CodingState) -> dict:
             snapshots.append("--- " + name + " ---\n" + read_file(name)[:10000])
         except (OSError, UnicodeError, ValueError):
             continue
-    prompt = ("Task:\n" + state["task"] + "\nPlan:\n" + state["plan"] +
-              "\nReviewer feedback:\n" + state.get("review_feedback", "") +
-              "\nCurrent files:\n" + "\n".join(snapshots) +
-              "\nReturn each complete file using FILE: relative/path then a fenced code block. "
-              "No explanations, absolute paths, or parent-directory traversal.")
-    output = ask("You are a careful software engineer. Make the smallest complete change. Include tests when appropriate.", prompt)
+
+    prompt = (
+        "Project guidelines:\n"
+        + project_guidelines()
+        + "\nTask:\n"
+        + state["task"]
+        + "\nPlan:\n"
+        + state["plan"]
+        + "\nReviewer feedback:\n"
+        + state.get("review_feedback", "")
+        + "\nCurrent files:\n"
+        + "\n".join(snapshots)
+        + "\nReturn each complete file using FILE: relative/path then a fenced code block. "
+        "No explanations, absolute paths, or parent-directory traversal."
+    )
+    output = ask(
+        "You are a careful software engineer working on a real codebase. Follow the project "
+        "guidelines exactly. Write natural, idiomatic code that a teammate can understand and "
+        "maintain. Avoid unnecessary comments, boilerplate, over-engineering, and unrelated "
+        "formatting changes. Make the smallest complete change and include tests when appropriate.",
+        prompt,
+    )
+
     changed = []
     current = None
     lines = []
@@ -58,6 +95,7 @@ def developer(state: CodingState) -> dict:
             fenced = not fenced
         elif current is not None and fenced:
             lines.append(line)
+
     flush()
     if not changed:
         raise ValueError("Developer returned no parseable file changes")
@@ -68,7 +106,24 @@ def reviewer(state: CodingState) -> dict:
     content = []
     for name in state.get("changed_files", []):
         content.append("--- " + name + " ---\n" + read_file(name))
-    review = ask("You are a strict code reviewer. Check correctness, edge cases, security and task completion. End with exactly VERDICT: APPROVED or VERDICT: CHANGES_REQUESTED.",
-                 "Task:\n" + state["task"] + "\nPlan:\n" + state["plan"] + "\nChanges:\n" + "\n".join(content))
+
+    review = ask(
+        "You are a strict but practical senior code reviewer. Follow the project guidelines. "
+        "Check correctness, edge cases, security, consistency, readability, and task completion. "
+        "Reject unnecessary comments, boilerplate, over-engineering, and unrelated changes. "
+        "End with exactly VERDICT: APPROVED or VERDICT: CHANGES_REQUESTED.",
+        "Project guidelines:\n"
+        + project_guidelines()
+        + "\nTask:\n"
+        + state["task"]
+        + "\nPlan:\n"
+        + state["plan"]
+        + "\nChanges:\n"
+        + "\n".join(content),
+    )
     approved = "VERDICT: APPROVED" in review
-    return {"review_feedback": review, "approved": approved, "iteration": state.get("iteration", 0) + 1}
+    return {
+        "review_feedback": review,
+        "approved": approved,
+        "iteration": state.get("iteration", 0) + 1,
+    }
