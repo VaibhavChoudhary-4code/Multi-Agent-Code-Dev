@@ -72,11 +72,6 @@ def main() -> None:
         except KeyboardInterrupt:
             print("\nTask interrupted. Returning to the task prompt.\n")
             continue
-        except Exception as exc:
-            print(f"\nTask failed: {exc}")
-            print("The session is still running; you can submit another task.\n")
-            continue
-
         print_result(result)
         print("\n" + "-" * 60 + "\n")
 
