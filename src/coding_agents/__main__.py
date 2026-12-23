@@ -1,5 +1,6 @@
 from .config import WORKSPACE_DIR
 from .graph import build_graph
+from .workspace import format_workspace_diff
 
 
 def main() -> None:
@@ -21,6 +22,11 @@ def main() -> None:
     print("\nCHANGED FILES")
     for name in result.get("changed_files", []):
         print("-", name)
+
+    print("\nCHANGE DIFF")
+    diff = format_workspace_diff(result.get("original_files", {}))
+    print(diff or "No remaining workspace differences.")
+
     print("\nTEST RESULT")
     test_result = result.get("test_result", {})
     print("Status:", test_result.get("status", "not run"))
