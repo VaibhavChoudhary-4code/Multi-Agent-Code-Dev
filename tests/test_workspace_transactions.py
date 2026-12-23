@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pytest
 
@@ -20,7 +21,6 @@ def test_apply_file_changes_rolls_back_if_replace_fails(tmp_path, monkeypatch):
             raise OSError("simulated disk error")
         return real_replace(source, destination)
 
-    from pathlib import Path
     monkeypatch.setattr(workspace.os, "replace", fail_second_replace)
 
     with pytest.raises(OSError, match="simulated disk error"):
