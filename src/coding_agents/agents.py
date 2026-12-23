@@ -46,11 +46,46 @@ def planner(state: CodingState) -> dict:
     return {"plan": plan, "iteration": 0, "approved": False, "review_feedback": ""}
 
 
+def _parse_file_changes(output: str) -> dict[str, str]:
+    changes = {}
+    current = None
+    lines = []
+    fenced = False
+
+    def flush():
+        nonlocal current, lines, fenced
+        if current is None:
+            return
+        if not fenced and lines:
+            changes[current] = "\n".join(lines).rstrip() + "\n"
+        else:
+            raise ValueError(f"Developer returned an incomplete file block: {current}")
+        current, lines, fenced = None, [], False
+
+    for line in output.splitlines():
+        if line.startswith("FILE: "):
+            flush()
+            current = line[6:].strip()
+            parsed = PurePosixPath(current)
+            if not current or parsed.is_absolute() or ".." in parsed.parts or "\\" in current:
+                raise ValueError("Developer returned an unsafe file path")
+            safe_path(current)
+        elif current is not None and line.strip().startswith("```"):
+            fenced = not fenced
+        elif current is not None and fenced:
+            lines.append(line)
+
+    flush()
+    if not changes:
+        raise ValueError("Developer returned no parseable file changes")
+    return changes
+
+
 def developer(state: CodingState) -> dict:
     snapshots = []
-    for name in list_files()[:40]:
+    for name in list_files()[:20]:
         try:
-            snapshots.append("--- " + name + " ---\n" + read_file(name)[:12000])
+            snapshots.append("--- " + name + " ---\n" + read_file(name)[:4000])
         except (OSError, UnicodeError, ValueError):
             continue
 
@@ -78,41 +113,30 @@ def developer(state: CodingState) -> dict:
         prompt,
     )
 
-    changed = []
+    changes = _parse_file_changes(output)
     original_files = dict(state.get("original_files", {}))
-    current = None
-    lines = []
-    fenced = False
+    for name in changes:
+        if name not in original_files:
+            path = safe_path(name)
+            original_files[name] = path.read_text(encoding="utf-8") if path.is_file() else None
 
-    def flush():
-        nonlocal current, lines
-        if current is not None:
-            path = safe_path(current)
-            if current not in original_files:
-                original_files[current] = (
-                    path.read_text(encoding="utf-8") if path.is_file() else None
-                )
-            write_file(current, "\n".join(lines).rstrip() + "\n")
-            changed.append(current)
-        current, lines = None, []
+    written = []
+    try:
+        for name, file_content in changes.items():
+            write_file(name, file_content)
+            written.append(name)
+    except Exception:
+        for name in reversed(written):
+            path = safe_path(name)
+            original = original_files[name]
+            if original is None:
+                if path.exists():
+                    path.unlink()
+            else:
+                path.write_text(original, encoding="utf-8")
+        raise
 
-    for line in output.splitlines():
-        if line.startswith("FILE: "):
-            flush()
-            current = line[6:].strip()
-            parsed = PurePosixPath(current)
-            if not current or parsed.is_absolute() or ".." in parsed.parts or "\\" in current:
-                raise ValueError("Developer returned an unsafe file path")
-            fenced = False
-        elif current is not None and line.strip().startswith("```"):
-            fenced = not fenced
-        elif current is not None and fenced:
-            lines.append(line)
-
-    flush()
-    if not changed:
-        raise ValueError("Developer returned no parseable file changes")
-    return {"changed_files": changed, "original_files": original_files}
+    return {"changed_files": list(changes), "original_files": original_files}
 
 
 def reviewer(state: CodingState) -> dict:
