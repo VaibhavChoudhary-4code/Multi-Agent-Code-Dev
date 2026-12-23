@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from .config import SANDBOX_IMAGES
+from ..config import SANDBOX_IMAGES
 
 
 def build_docker_command(command: list[str], root: Path, ecosystem: str) -> list[str]:
