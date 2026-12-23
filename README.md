@@ -1,35 +1,28 @@
 # Multi-Agent Code Dev
 
-A local-first coding assistant that coordinates three focused agents with your local Ollama model.
+A local-first coding assistant that coordinates a project analyzer, planner, developer and reviewer using a local Ollama model.
 
-## Architecture
+## Workflow
 
 ```text
 User task
    |
 Project Analyzer
    |
-Planner Agent
+Planner
    |
-Developer Agent
+Developer
    |
-Automated Test Runner
+Test Runner (Docker sandbox by default)
    |
-Reviewer Agent
-   |---- changes requested ----> Developer Agent (bounded retry)
-   |---- still not approved ----> Roll back agent changes
+Reviewer (deterministic test gate)
+   |---- changes requested ----> Developer (bounded retry)
+   |---- still not approved ----> Rollback
    |
 Approved changes remain in workspace
 ```
 
-### Responsibilities
-
-- **Project Analyzer:** inventories the workspace, identifies file types, and reads project guidance and common build manifests.
-- **Planner:** proposes a small implementation plan based on the task and analyzed project.
-- **Developer:** creates or updates files while following `AGENTS.md` and existing project conventions.
-- **Test Runner:** detects Python, Maven, Gradle, Node and Go projects and invokes their conventional test commands without a shell.
-- **Reviewer:** considers changed files and test output, then approves or requests a bounded revision.
-- **Rollback:** restores original file contents and removes newly created files if the final review does not approve the change.
+The reviewer cannot approve a change unless the test runner reports `passed`. Missing tools, unconfigured tests, failures and timeouts block approval.
 
 ## Project layout
 
@@ -37,6 +30,10 @@ Approved changes remain in workspace
 .
 ├── .github/workflows/ci.yml
 ├── src/coding_agents/
+│   ├── runners/
+│   │   ├── registry.py
+│   │   ├── execution.py
+│   │   └── sandbox.py
 │   ├── __init__.py
 │   ├── __main__.py
 │   ├── agents.py
@@ -44,13 +41,10 @@ Approved changes remain in workspace
 │   ├── graph.py
 │   ├── project_analyzer.py
 │   ├── state.py
-│   ├── runners/\n│   │   ├── registry.py\n│   │   └── execution.py\n│   ├── runners/\n│   │   ├── registry.py\n│   │   └── execution.py\n│   ├── test_runner.py
+│   ├── test_runner.py
 │   ├── tools.py
 │   └── workspace.py
 ├── tests/
-│   ├── test_graph.py
-│   ├── test_tools.py
-│   └── test_workspace.py
 ├── AGENTS.md
 ├── CONTRIBUTING.md
 ├── pyproject.toml
@@ -62,6 +56,7 @@ Approved changes remain in workspace
 - Python 3.11 or newer
 - Ollama installed and running locally
 - A code model available in Ollama; default is `qwen2.5-coder:7b`
+- Docker Engine or Docker Desktop for sandboxed test execution
 
 ## Setup
 
@@ -82,13 +77,27 @@ python -m pip install -e ".[dev]"
 ollama pull qwen2.5-coder:7b
 ```
 
-Copy `.env.example` to `.env` and adjust the settings. Then run:
+Copy `.env.example` to `.env`, adjust the settings, and run:
 
 ```bash
 python -m coding_agents
 ```
 
-The default workspace is `./workspace`. Point `WORKSPACE_DIR` at a disposable checkout of the project you want the agents to work on. The developer ranks workspace paths against the task and plan before selecting a bounded set of files for context.
+The default workspace is `./workspace`. Set `WORKSPACE_DIR` to a disposable checkout of the project you want the agents to work on.
+
+## Test execution and sandbox
+
+Docker isolation is enabled by default. The runner uses ecosystem-specific images and applies these controls:
+
+- No network access from the test container.
+- Read-only container root filesystem, with the project workspace mounted for test/build output.
+- Dropped Linux capabilities and `no-new-privileges`.
+- Process, memory and CPU limits.
+- A bounded execution timeout.
+
+The default images are generic runtime images. Because the sandbox has no network access, project dependencies must already be available in the image or in the mounted workspace. For repeatable use, build project-specific images with dependencies preinstalled and configure the image variables below. The current implementation does not build or populate those images automatically.
+
+If Docker is unavailable, test execution returns `unavailable`; it does not silently fall back to running project tests on the host. Setting `TEST_SANDBOX_ENABLED=false` explicitly opts into host execution and removes the container isolation boundary.
 
 ## Configuration
 
@@ -99,6 +108,22 @@ The default workspace is `./workspace`. Point `WORKSPACE_DIR` at a disposable ch
 | `WORKSPACE_DIR` | `./workspace` | Project directory the agents may read and modify |
 | `MAX_REVIEW_ITERATIONS` | `2` | Maximum review cycles |
 | `COMMAND_TIMEOUT_SECONDS` | `300` | Test execution timeout |
+| `TEST_SANDBOX_ENABLED` | `true` | Run tests inside Docker by default |
+| `SANDBOX_PYTHON_IMAGE` | `python:3.11-slim` | Python test image |
+| `SANDBOX_MAVEN_IMAGE` | `maven:3.9-eclipse-temurin-21` | Maven test image |
+| `SANDBOX_GRADLE_IMAGE` | `gradle:8-jdk21` | Gradle test image |
+| `SANDBOX_NODE_IMAGE` | `node:22-slim` | Node test image |
+| `SANDBOX_GO_IMAGE` | `golang:1.23` | Go test image |
+
+## Supported test detection
+
+- Python: `python -m pytest -q`
+- Maven: `mvn -B test` or the Maven wrapper
+- Gradle: `gradle test` or the Gradle wrapper
+- Node: the package manager selected from `packageManager` or lockfiles (npm, Yarn or pnpm); a `test` script is required
+- Go: `go test ./...`
+
+The runner uses argument arrays and `shell=False`. Windows wrapper commands are detected separately; the Docker sandbox invokes POSIX wrappers inside Linux containers.
 
 ## Run tests
 
@@ -106,17 +131,15 @@ The default workspace is `./workspace`. Point `WORKSPACE_DIR` at a disposable ch
 python -m pytest -q
 ```
 
-GitHub Actions runs the same Python test suite on pushes and pull requests.
+GitHub Actions runs the Python unit test suite. It does not currently run Docker integration tests or validate the configured runtime images.
 
-## Safety and current limitations
+## Current limitations
 
-- File access is restricted to the configured workspace path.
-- If the final review does not approve changes, original text files are restored and newly created files are removed.
-- Test execution detects Python, Maven, Gradle, Node and Go projects. It requires the relevant runtime, package manager and project dependencies to already be installed. Node projects must define a `test` script.
-- Test commands run as the current local user. `shell=False` avoids shell-string interpretation, but **this is not a security sandbox**. Run against disposable, trusted workspaces until isolated execution is implemented.
-- The agents do not commit, push, or open pull requests.
-- The reviewer is an LLM and can miss defects. A model approval is not a security or correctness guarantee.
-- Test commands run as the current local user. The runner uses argument arrays and `shell=False`, but this is not a security sandbox. Use disposable, trusted workspaces until container isolation is implemented and validated.
-- The current Developer applies generated file blocks directly. A fully atomic multi-file patch transaction and diff approval UI are still future work.
+- File relevance selection combines path-name matching with a bounded content sample. It is not semantic or AST-based dependency retrieval.
+- The project analyzer inventories files and common manifests; it does not yet build a complete dependency or architecture graph.
+- Multi-file writes are staged and restored if a replacement fails. This is rollback-safe under ordinary process errors, not a filesystem-wide atomic transaction if the machine loses power mid-commit.
+- The agents do not commit, push or open pull requests.
+- The LLM reviewer can miss defects. A model approval is not a security or correctness guarantee.
+- The Docker sandbox isolates test commands, not the Ollama model process or the agent process that edits the workspace. Use a disposable workspace and do not point the application at production checkouts or repositories containing secrets.
 
-Never point the system at a production checkout or a repository containing secrets. Review diffs and test results before accepting changes.
+Review generated diffs and test results before accepting changes.
