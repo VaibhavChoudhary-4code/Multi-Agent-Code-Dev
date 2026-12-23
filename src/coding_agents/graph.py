@@ -1,8 +1,13 @@
 from langgraph.graph import END, START, StateGraph
 
-from .agents import developer, planner, reviewer
+from .agents import developer, planner, project_analyzer, reviewer
 from .config import MAX_REVIEW_ITERATIONS
 from .state import CodingState
+from .test_runner import run_project_tests
+
+
+def test_runner(state: CodingState) -> dict:
+    return {"test_result": run_project_tests()}
 
 
 def route(state: CodingState) -> str:
@@ -13,11 +18,15 @@ def route(state: CodingState) -> str:
 
 def build_graph():
     graph = StateGraph(CodingState)
+    graph.add_node("project_analyzer", project_analyzer)
     graph.add_node("planner", planner)
     graph.add_node("developer", developer)
+    graph.add_node("test_runner", test_runner)
     graph.add_node("reviewer", reviewer)
-    graph.add_edge(START, "planner")
+    graph.add_edge(START, "project_analyzer")
+    graph.add_edge("project_analyzer", "planner")
     graph.add_edge("planner", "developer")
-    graph.add_edge("developer", "reviewer")
+    graph.add_edge("developer", "test_runner")
+    graph.add_edge("test_runner", "reviewer")
     graph.add_conditional_edges("reviewer", route)
     return graph.compile()
