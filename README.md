@@ -44,7 +44,7 @@ Approved changes remain in workspace
 │   ├── graph.py
 │   ├── project_analyzer.py
 │   ├── state.py
-│   ├── runners/\n│   │   ├── registry.py\n│   │   └── execution.py\n│   ├── test_runner.py
+│   ├── runners/\n│   │   ├── registry.py\n│   │   └── execution.py\n│   ├── runners/\n│   │   ├── registry.py\n│   │   └── execution.py\n│   ├── test_runner.py
 │   ├── tools.py
 │   └── workspace.py
 ├── tests/
@@ -88,7 +88,7 @@ Copy `.env.example` to `.env` and adjust the settings. Then run:
 python -m coding_agents
 ```
 
-The default workspace is `./workspace`. Point `WORKSPACE_DIR` at a disposable checkout of the project you want the agents to work on.
+The default workspace is `./workspace`. Point `WORKSPACE_DIR` at a disposable checkout of the project you want the agents to work on. The developer ranks workspace paths against the task and plan before selecting a bounded set of files for context.
 
 ## Configuration
 
