@@ -38,6 +38,33 @@ def project_analyzer(state: CodingState) -> dict:
     return {"project_context": format_project_context()}
 
 
+def analysis_agent(state: CodingState) -> dict:
+    selected_files = select_relevant_files(state["task"], "read-only repository analysis")
+    snapshots = []
+    for name in selected_files:
+        try:
+            snapshots.append("--- " + name + " ---\\n" + read_file(name)[:6000])
+        except (OSError, UnicodeError, ValueError):
+            continue
+
+    report = ask(
+        "You are a senior software architect performing a READ-ONLY repository analysis. "
+        "Do not propose or emit file changes as if they were applied. Base findings on the "
+        "provided repository inventory and file contents. Clearly distinguish verified facts, "
+        "risks, and recommendations. If evidence is missing, say so.",
+        "Analysis request:\\n"
+        + state["task"]
+        + "\\nRepository inventory and manifests:\\n"
+        + state.get("project_context", "")
+        + "\\nRelevant source files:\\n"
+        + "\\n".join(snapshots)
+        + "\\nProduce a structured report covering architecture/modules, agent interaction, "
+        + "workflow execution, file safety and rollback, test discovery/execution, bugs/security "
+        + "risks, and prioritized improvements where supported by the evidence.",
+    )
+    return {"analysis_report": report}
+
+
 def planner(state: CodingState) -> dict:
     plan = ask(
         "You are a senior software architect. Create a concise ordered plan based on the "
