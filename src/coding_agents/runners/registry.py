@@ -35,10 +35,12 @@ def detect_test_command(root: Path, platform: str | None = None) -> tuple[list[s
         if not isinstance(package, dict):
             return None, "node"
         scripts = package.get("scripts", {})
-        if not isinstance(scripts, dict) or not scripts.get("test"):
+        if not isinstance(scripts, dict) or not isinstance(scripts.get("test"), str) or not scripts["test"].strip():
             return None, "node"
 
         declared = package.get("packageManager")
+        if declared is not None and not isinstance(declared, str):
+            return None, "node"
         lockfiles = {
             "npm": any((root / name).is_file() for name in ("package-lock.json", "npm-shrinkwrap.json")),
             "yarn": (root / "yarn.lock").is_file(),
