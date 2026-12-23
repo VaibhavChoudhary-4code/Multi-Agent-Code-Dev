@@ -27,7 +27,7 @@ Approved changes remain in workspace
 - **Project Analyzer:** inventories the workspace, identifies file types, and reads project guidance and common build manifests.
 - **Planner:** proposes a small implementation plan based on the task and analyzed project.
 - **Developer:** creates or updates files while following `AGENTS.md` and existing project conventions.
-- **Test Runner:** currently detects Python projects and runs `python -m pytest -q` without invoking a shell.
+- **Test Runner:** detects Python, Maven, Gradle, Node and Go projects and invokes their conventional test commands without a shell.
 - **Reviewer:** considers changed files and test output, then approves or requests a bounded revision.
 - **Rollback:** restores original file contents and removes newly created files if the final review does not approve the change.
 
@@ -44,7 +44,7 @@ Approved changes remain in workspace
 │   ├── graph.py
 │   ├── project_analyzer.py
 │   ├── state.py
-│   ├── test_runner.py
+│   ├── runners/\n│   │   ├── registry.py\n│   │   └── execution.py\n│   ├── runners/\n│   │   ├── registry.py\n│   │   └── execution.py\n│   ├── test_runner.py
 │   ├── tools.py
 │   └── workspace.py
 ├── tests/
@@ -88,7 +88,7 @@ Copy `.env.example` to `.env` and adjust the settings. Then run:
 python -m coding_agents
 ```
 
-The default workspace is `./workspace`. Point `WORKSPACE_DIR` at a disposable checkout of the project you want the agents to work on.
+The default workspace is `./workspace`. Point `WORKSPACE_DIR` at a disposable checkout of the project you want the agents to work on. The developer ranks workspace paths against the task and plan before selecting a bounded set of files for context.
 
 ## Configuration
 
@@ -112,11 +112,11 @@ GitHub Actions runs the same Python test suite on pushes and pull requests.
 
 - File access is restricted to the configured workspace path.
 - If the final review does not approve changes, original text files are restored and newly created files are removed.
-- Test execution currently supports Python projects with pytest only.
+- Test execution detects Python, Maven, Gradle, Node and Go projects. It requires the relevant runtime, package manager and project dependencies to already be installed. Node projects must define a `test` script.
 - Test commands run as the current local user. `shell=False` avoids shell-string interpretation, but **this is not a security sandbox**. Run against disposable, trusted workspaces until isolated execution is implemented.
 - The agents do not commit, push, or open pull requests.
 - The reviewer is an LLM and can miss defects. A model approval is not a security or correctness guarantee.
-- Java, Maven, Gradle, Node, Go and other project-specific test adapters are future work; the analyzer can identify files, but it does not yet execute those ecosystems' test commands.
+- Test commands run as the current local user. The runner uses argument arrays and `shell=False`, but this is not a security sandbox. Use disposable, trusted workspaces until container isolation is implemented and validated.
 - The current Developer applies generated file blocks directly. A fully atomic multi-file patch transaction and diff approval UI are still future work.
 
 Never point the system at a production checkout or a repository containing secrets. Review diffs and test results before accepting changes.

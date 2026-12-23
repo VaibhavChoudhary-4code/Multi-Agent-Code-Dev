@@ -6,7 +6,7 @@ from langchain_ollama import ChatOllama
 from .config import OLLAMA_BASE_URL, OLLAMA_MODEL
 from .project_analyzer import format_project_context
 from .state import CodingState
-from .tools import list_files, read_file, safe_path, write_file
+from .tools import read_file, safe_path, select_relevant_files, write_file
 
 llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL, temperature=0)
 
@@ -83,7 +83,7 @@ def _parse_file_changes(output: str) -> dict[str, str]:
 
 def developer(state: CodingState) -> dict:
     snapshots = []
-    for name in list_files()[:20]:
+    for name in select_relevant_files(state["task"], state["plan"]):
         try:
             snapshots.append("--- " + name + " ---\n" + read_file(name)[:4000])
         except (OSError, UnicodeError, ValueError):

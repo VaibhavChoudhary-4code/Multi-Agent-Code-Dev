@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from .config import WORKSPACE_DIR
@@ -26,6 +27,19 @@ def list_files() -> list[str]:
         if path.is_file()
         and not any(part in IGNORED_DIRECTORIES for part in path.relative_to(WORKSPACE_DIR).parts)
     )
+
+
+def select_relevant_files(task: str, plan: str, limit: int = 20) -> list[str]:
+    """Rank workspace paths by overlap with task and plan terminology."""
+    terms = {word.lower() for word in re.findall(r"[A-Za-z][A-Za-z0-9_]{2,}", task + " " + plan)}
+    files = list_files()
+    scored = []
+    for name in files:
+        parts = re.findall(r"[A-Za-z][A-Za-z0-9_]{2,}", name.replace(".", " "))
+        score = sum(1 for part in parts if part.lower() in terms)
+        scored.append((score, name))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [name for _, name in scored[:limit]]
 
 
 def read_file(relative_path: str) -> str:
