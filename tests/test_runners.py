@@ -15,6 +15,15 @@ def test_python_project_selects_pytest(tmp_path):
     assert command[1:3] == ["-m", "pytest"]
 
 
+def test_python_project_detects_top_level_test_package(tmp_path):
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_app.py").write_text("def test_ok(): pass", encoding="utf-8")
+    command, ecosystem = detect_test_command(tmp_path)
+    assert ecosystem == "python"
+    assert command[-1] == "-q"
+
+
 def test_maven_project_selects_maven(tmp_path):
     (tmp_path / "pom.xml").write_text("<project/>", encoding="utf-8")
     command, ecosystem = detect_test_command(tmp_path)
@@ -62,7 +71,26 @@ def test_node_project_selects_pnpm_from_lockfile(tmp_path):
 
 def test_node_package_manager_field_is_respected(tmp_path):
     (tmp_path / "package.json").write_text(json.dumps({"packageManager": "pnpm@9.0.0", "scripts": {"test": "vitest run"}}), encoding="utf-8")
-    assert detect_test_command(tmp_path) == (["pnpm", "test"], "node")
+    command, ecosystem = detect_test_command(tmp_path)
+    assert (command, ecosystem) == (["pnpm", "test"], "node")
+
+
+def test_declared_package_manager_conflicting_with_lockfile_is_rejected(tmp_path):
+    (tmp_path / "package.json").write_text(json.dumps({"packageManager": "pnpm@9.0.0", "scripts": {"test": "vitest run"}}), encoding="utf-8")
+    (tmp_path / "yarn.lock").write_text("", encoding="utf-8")
+    assert detect_test_command(tmp_path) == (None, "node")
+
+
+def test_multiple_lockfiles_are_rejected(tmp_path):
+    (tmp_path / "package.json").write_text(json.dumps({"scripts": {"test": "vitest run"}}), encoding="utf-8")
+    (tmp_path / "pnpm-lock.yaml").write_text("", encoding="utf-8")
+    (tmp_path / "yarn.lock").write_text("", encoding="utf-8")
+    assert detect_test_command(tmp_path) == (None, "node")
+
+
+def test_unknown_declared_package_manager_is_rejected(tmp_path):
+    (tmp_path / "package.json").write_text(json.dumps({"packageManager": "bun@1.0.0", "scripts": {"test": "bun test"}}), encoding="utf-8")
+    assert detect_test_command(tmp_path) == (None, "node")
 
 
 def test_go_project_selects_go_test(tmp_path):
