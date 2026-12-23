@@ -3,33 +3,25 @@ from .graph import build_graph
 from .workspace import format_workspace_diff
 
 
-def read_task() -> str:
+def read_task() -> str | None:
     print("Enter your task. You can paste multiple lines.")
-    print("Finish by entering END on a line by itself.\n")
+    print("Finish the task with END. Enter EXIT or QUIT to close the session.\n")
     lines = []
     while True:
         try:
-            line = input()
+            line = input("> " if not lines else "")
         except EOFError:
-            break
+            return None
+
+        command = line.strip().lower()
+        if not lines and command in {"exit", "quit"}:
+            return None
         if line.strip() == "END":
-            break
+            return "\n".join(lines).strip()
         lines.append(line)
-    return "\n".join(lines).strip()
 
 
-def main() -> None:
-    WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
-    print("Multi-Agent Code Dev")
-    print("Workspace:", WORKSPACE_DIR)
-    print("Use a disposable workspace. Review generated changes before merging or deploying.\n")
-
-    task = read_task()
-    if not task:
-        print("No task provided.")
-        return
-
-    result = build_graph().invoke({"task": task})
+def print_result(result: dict) -> None:
     if result.get("analysis_report"):
         print("\nREAD-ONLY PROJECT ANALYSIS\n")
         print(result["analysis_report"])
@@ -57,6 +49,36 @@ def main() -> None:
     if result.get("rolled_back"):
         print("\nChanges were rolled back because the review did not approve them.")
     print("\nSTATUS:", "Approved by reviewer" if result.get("approved") else "Not approved; inspect the report")
+
+
+def main() -> None:
+    WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
+    print("Multi-Agent Code Dev")
+    print("Workspace:", WORKSPACE_DIR)
+    print("Use a disposable workspace. Review generated changes before merging or deploying.\n")
+
+    graph = build_graph()
+    while True:
+        task = read_task()
+        if task is None:
+            print("\nExiting Multi-Agent Code Dev.")
+            return
+        if not task:
+            print("No task provided. Please enter a task or EXIT to close the session.\n")
+            continue
+
+        try:
+            result = graph.invoke({"task": task})
+        except KeyboardInterrupt:
+            print("\nTask interrupted. Returning to the task prompt.\n")
+            continue
+        except Exception as exc:
+            print(f"\nTask failed: {exc}")
+            print("The session is still running; you can submit another task.\n")
+            continue
+
+        print_result(result)
+        print("\n" + "-" * 60 + "\n")
 
 
 if __name__ == "__main__":
