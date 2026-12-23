@@ -122,8 +122,12 @@ def developer(state: CodingState) -> dict:
             original_files[name] = path.read_text(encoding="utf-8") if path.is_file() else None
 
     apply_file_changes(changes, original_files)
+    changed_files = list(dict.fromkeys([*state.get("changed_files", []), *changes]))
 
-    return {"changed_files": list(changes), "original_files": original_files}
+    return {
+        "changed_files": changed_files,
+        "original_files": original_files,
+    }
 
 
 def reviewer(state: CodingState) -> dict:
@@ -134,17 +138,17 @@ def reviewer(state: CodingState) -> dict:
     review = ask(
         "You are a strict but practical senior code reviewer. Check correctness, edge cases, "
         "security, consistency, readability, task completion, and the actual test result. "
-        "Reject unnecessary comments, boilerplate, over-engineering, and unrelated changes. "
-        "Approve only if the implementation meets the task and tests passed, or tests were "
-        "explicitly not applicable. End with exactly VERDICT: APPROVED or "
-        "VERDICT: CHANGES_REQUESTED.",
+        "Review every file changed across all iterations. Reject unnecessary comments, boilerplate, "
+        "over-engineering, and unrelated changes. Approve only if the implementation meets the "
+        "task and tests passed, or tests were explicitly not applicable. End with exactly "
+        "VERDICT: APPROVED or VERDICT: CHANGES_REQUESTED.",
         "Project guidelines:\n"
         + project_guidelines()
         + "\nTask:\n"
         + state["task"]
         + "\nPlan:\n"
         + state["plan"]
-        + "\nChanged files:\n"
+        + "\nChanged files across all iterations:\n"
         + "\n".join(content)
         + "\nAutomated test result:\n"
         + str(state.get("test_result", {})),

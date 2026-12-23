@@ -55,10 +55,11 @@ def execute_test_command(command: list[str], root: Path, ecosystem: str = "pytho
         }
 
     output = (result.stdout + "\n" + result.stderr).strip()
+    missing_prerequisite = result.returncode == 127 and "SANDBOX_PREREQUISITE_MISSING:" in output
     return {
-        "status": "passed" if result.returncode == 0 else "failed",
+        "status": "unavailable" if missing_prerequisite else ("passed" if result.returncode == 0 else "failed"),
         "command": execution_command,
         "return_code": result.returncode,
         "output": output[-20000:],
-        "reason": "",
+        "reason": "The configured sandbox image is missing a required test runner; configure an image with the prerequisite installed." if missing_prerequisite else "",
     }

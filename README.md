@@ -95,7 +95,7 @@ Docker isolation is enabled by default. The runner uses ecosystem-specific image
 - Process, memory and CPU limits.
 - A bounded execution timeout.
 
-The default images are generic runtime images. Because the sandbox has no network access, project dependencies must already be available in the image or in the mounted workspace. For repeatable use, build project-specific images with dependencies preinstalled and configure the image variables below. The current implementation does not build or populate those images automatically.
+The default images are generic runtime images. Because the sandbox has no network access, project dependencies must already be available in the image or in the mounted workspace. The runner checks for pytest and the selected Node package manager and reports a missing prerequisite as `unavailable`, rather than presenting it as a test failure. Maven and Gradle builds also need their dependencies cached in the configured image or workspace. For repeatable use, build project-specific images with dependencies preinstalled and configure the image variables below. The current implementation does not build or populate those images automatically.
 
 If Docker is unavailable, test execution returns `unavailable`; it does not silently fall back to running project tests on the host. Setting `TEST_SANDBOX_ENABLED=false` explicitly opts into host execution and removes the container isolation boundary.
 
@@ -131,7 +131,7 @@ The runner uses argument arrays and `shell=False`. Windows wrapper commands are 
 python -m pytest -q
 ```
 
-GitHub Actions runs the Python unit test suite. It does not currently run Docker integration tests or validate the configured runtime images.
+GitHub Actions runs Ruff and the Python unit test suite. It does not currently run Docker integration tests or validate the configured runtime images.
 
 ## Current limitations
 

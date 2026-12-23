@@ -37,6 +37,25 @@ class ChangeSet:
         restore_files(self.before)
 
 
+def format_workspace_diff(originals: dict[str, str | None]) -> str:
+    """Return a unified diff for every file captured before agent changes."""
+    parts = []
+    for name, original in originals.items():
+        path = safe_path(name)
+        current = path.read_text(encoding="utf-8") if path.is_file() else None
+        if original == current:
+            continue
+        before = (original or "").splitlines(True)
+        after = (current or "").splitlines(True)
+        parts.extend(difflib.unified_diff(
+            before,
+            after,
+            fromfile=f"a/{name}" if original is not None else "/dev/null",
+            tofile=f"b/{name}" if current is not None else "/dev/null",
+        ))
+    return "".join(parts)
+
+
 def _atomic_write(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = None

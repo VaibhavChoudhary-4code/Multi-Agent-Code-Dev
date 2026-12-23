@@ -2,8 +2,7 @@ from coding_agents.workspace import ChangeSet
 
 
 def test_changeset_rolls_back_modified_and_new_files(tmp_path, monkeypatch):
-    from coding_agents import tools
-    from coding_agents import workspace
+    from coding_agents import tools, workspace
 
     monkeypatch.setattr(tools, "WORKSPACE_DIR", tmp_path)
     monkeypatch.setattr(workspace, "WORKSPACE_DIR", tmp_path)
