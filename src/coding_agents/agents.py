@@ -52,19 +52,21 @@ def _parse_file_changes(output: str) -> dict[str, str]:
     current = None
     lines = []
     fenced = False
+    saw_fence = False
 
     def flush():
-        nonlocal current, lines, fenced
+        nonlocal current, lines, fenced, saw_fence
         if current is None:
             return
-        if not fenced and lines:
-            changes[current] = "\n".join(lines).rstrip() + "\n"
-        else:
+        if fenced or not saw_fence:
             raise ValueError(f"Developer returned an incomplete file block: {current}")
-        current, lines, fenced = None, [], False
+        if current in changes:
+            raise ValueError(f"Developer returned a duplicate file block: {current}")
+        changes[current] = "\n".join(lines).rstrip() + ("\n" if lines else "")
+        current, lines, fenced, saw_fence = None, [], False, False
 
     for line in output.splitlines():
-        if line.startswith("FILE: "):
+        if current is not None and not fenced and line.startswith("FILE: "):
             flush()
             current = line[6:].strip()
             parsed = PurePosixPath(current)
@@ -73,8 +75,15 @@ def _parse_file_changes(output: str) -> dict[str, str]:
             safe_path(current)
         elif current is not None and line.strip().startswith("```"):
             fenced = not fenced
+            saw_fence = True
         elif current is not None and fenced:
             lines.append(line)
+        elif line.startswith("FILE: "):
+            current = line[6:].strip()
+            parsed = PurePosixPath(current)
+            if not current or parsed.is_absolute() or ".." in parsed.parts or "\\" in current:
+                raise ValueError("Developer returned an unsafe file path")
+            safe_path(current)
 
     flush()
     if not changes:
