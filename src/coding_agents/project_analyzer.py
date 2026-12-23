@@ -11,7 +11,6 @@ IMPORTANT_FILES = {
     "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
     "Cargo.toml", "go.mod", "AGENTS.md", "CONTRIBUTING.md", "README.md",
 }
-SKIP_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", "dist", "build", ".idea"}
 
 
 def analyze_project() -> dict:
