@@ -163,6 +163,10 @@ def reviewer(state: CodingState) -> dict:
         + str(state.get("test_result", {})),
     )
     approved = review.strip().endswith("VERDICT: APPROVED")
+    test_status = state.get("test_result", {}).get("status")
+    if test_status != "passed":
+        approved = False
+        review += f"\n\nDeterministic test gate: approval blocked because test status is {test_status!r}; only passed tests permit approval."
     return {
         "review_feedback": review,
         "approved": approved,
