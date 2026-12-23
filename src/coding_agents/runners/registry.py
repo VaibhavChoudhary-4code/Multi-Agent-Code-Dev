@@ -26,12 +26,12 @@ def detect_test_command(root: Path) -> tuple[list[str] | None, str]:
         if isinstance(package, dict) and isinstance(package.get("scripts"), dict) and package["scripts"].get("test"):
             lockfiles = ("package-lock.json", "npm-shrinkwrap.json")
             if any((root / name).is_file() for name in lockfiles):
-                return ["npm", "test", "--", "--run"], "node"
+                return ["npm", "test"], "node"
             if (root / "yarn.lock").is_file():
                 return ["yarn", "test"], "node"
             if (root / "pnpm-lock.yaml").is_file():
                 return ["pnpm", "test"], "node"
-            return ["npm", "test", "--", "--run"], "node"
+            return ["npm", "test"], "node"
 
     if (root / "go.mod").is_file():
         return ["go", "test", "./..."], "go"
