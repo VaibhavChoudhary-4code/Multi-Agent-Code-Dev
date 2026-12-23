@@ -2,6 +2,12 @@ from pathlib import Path
 
 from .config import WORKSPACE_DIR
 
+IGNORED_DIRECTORIES = {
+    ".git", ".venv", "venv", "__pycache__", ".pytest_cache",
+    ".mypy_cache", ".ruff_cache", "node_modules", "dist", "build",
+    "target", ".gradle", ".next",
+}
+
 
 def safe_path(relative_path: str) -> Path:
     candidate = (WORKSPACE_DIR / relative_path).resolve()
@@ -13,9 +19,13 @@ def safe_path(relative_path: str) -> Path:
 def list_files() -> list[str]:
     if not WORKSPACE_DIR.exists():
         return []
-    ignored = {".git", ".venv", "__pycache__", "node_modules"}
-    return sorted(str(p.relative_to(WORKSPACE_DIR)) for p in WORKSPACE_DIR.rglob("*")
-                  if p.is_file() and not any(part in ignored for part in p.parts))
+
+    return sorted(
+        str(path.relative_to(WORKSPACE_DIR))
+        for path in WORKSPACE_DIR.rglob("*")
+        if path.is_file()
+        and not any(part in IGNORED_DIRECTORIES for part in path.relative_to(WORKSPACE_DIR).parts)
+    )
 
 
 def read_file(relative_path: str) -> str:
