@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import difflib
+import os
 import shutil
+import tempfile
 from pathlib import Path
 
 from .config import WORKSPACE_DIR
@@ -32,21 +34,58 @@ class ChangeSet:
         return "".join(parts)
 
     def rollback(self) -> None:
-        for name, old in reversed(list(self.before.items())):
+        restore_files(self.before)
+
+
+def _atomic_write(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+
+
+def restore_files(originals: dict[str, str | None]) -> None:
+    for name, original in reversed(list(originals.items())):
+        path = safe_path(name)
+        if original is None:
+            if path.exists():
+                path.unlink()
+        else:
+            _atomic_write(path, original)
+
+
+def apply_file_changes(changes: dict[str, str], originals: dict[str, str | None]) -> None:
+    """Stage all files, replace them, and restore the prior state if a replace fails."""
+    staged: dict[str, Path] = {}
+    replaced: list[str] = []
+    try:
+        for name, content in changes.items():
             path = safe_path(name)
-            if old is None:
-                if path.exists():
-                    path.unlink()
-                    parent = path.parent
-                    while parent != WORKSPACE_DIR and parent.exists():
-                        try:
-                            parent.rmdir()
-                        except OSError:
-                            break
-                        parent = parent.parent
-            else:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(old, encoding="utf-8")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+                staged[name] = Path(stream.name)
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+
+        for name, temporary in staged.items():
+            os.replace(temporary, safe_path(name))
+            replaced.append(name)
+    except Exception:
+        restore_files({name: originals[name] for name in replaced})
+        raise
+    finally:
+        for temporary in staged.values():
+            if temporary.exists():
+                temporary.unlink()
 
 
 def snapshot_workspace(destination: Path) -> None:

@@ -15,6 +15,6 @@ def run_project_tests() -> dict:
             "ecosystem": ecosystem,
         }
 
-    result = execute_test_command(command, WORKSPACE_DIR)
+    result = execute_test_command(command, WORKSPACE_DIR, ecosystem)
     result["ecosystem"] = ecosystem
     return result

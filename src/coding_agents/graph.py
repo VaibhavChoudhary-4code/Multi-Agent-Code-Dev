@@ -1,10 +1,10 @@
 from langgraph.graph import END, START, StateGraph
 
 from .agents import developer, planner, project_analyzer, reviewer
-from .config import MAX_REVIEW_ITERATIONS, WORKSPACE_DIR
+from .config import MAX_REVIEW_ITERATIONS
 from .state import CodingState
 from .test_runner import run_project_tests
-from .tools import safe_path
+from .workspace import restore_files
 
 
 def test_runner(state: CodingState) -> dict:
@@ -12,14 +12,7 @@ def test_runner(state: CodingState) -> dict:
 
 
 def rollback_changes(state: CodingState) -> dict:
-    for name, original in reversed(list(state.get("original_files", {}).items())):
-        path = safe_path(name)
-        if original is None:
-            if path.is_file():
-                path.unlink()
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(original, encoding="utf-8")
+    restore_files(state.get("original_files", {}))
     return {"rolled_back": True}
 
 

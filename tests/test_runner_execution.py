@@ -7,6 +7,7 @@ def test_execute_test_command_returns_passed_result(tmp_path, monkeypatch):
         stdout = "2 passed"
         stderr = ""
 
+    monkeypatch.setattr(execution, "TEST_SANDBOX_ENABLED", False)
     monkeypatch.setattr(execution.shutil, "which", lambda name: "/usr/bin/pytest")
     monkeypatch.setattr(execution.subprocess, "run", lambda *args, **kwargs: Result())
 
@@ -17,6 +18,7 @@ def test_execute_test_command_returns_passed_result(tmp_path, monkeypatch):
 
 
 def test_execute_test_command_reports_missing_executable(tmp_path, monkeypatch):
+    monkeypatch.setattr(execution, "TEST_SANDBOX_ENABLED", False)
     monkeypatch.setattr(execution.shutil, "which", lambda name: None)
 
     result = execution.execute_test_command(["missing-test-tool"], tmp_path)

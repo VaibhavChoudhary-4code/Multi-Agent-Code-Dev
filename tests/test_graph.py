@@ -3,10 +3,7 @@ from coding_agents.graph import rollback_changes
 
 def test_rollback_restores_original_and_removes_new_files(tmp_path, monkeypatch):
     from coding_agents import tools
-    from coding_agents import graph
-
     monkeypatch.setattr(tools, "WORKSPACE_DIR", tmp_path)
-    monkeypatch.setattr(graph, "WORKSPACE_DIR", tmp_path)
     existing = tmp_path / "service.py"
     existing.write_text("original = True\n", encoding="utf-8")
     existing.write_text("broken = True\n", encoding="utf-8")
