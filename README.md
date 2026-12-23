@@ -85,10 +85,10 @@ python -m coding_agents
 
 The CLI stays open for multiple tasks in the same process:
 
-- Paste a single-line or multi-line task, then enter `END` on its own line to run it.
+- Enter one task on a line and press Enter to run it immediately; no `END` command is needed.
 - After the result is printed, the CLI returns to the task prompt.
-- Enter `EXIT` or `QUIT` at an empty task prompt, or press Ctrl+D, to close the session.
-- If a task fails, the CLI reports the error and remains available for another task.
+- Enter `EXIT` or `QUIT` to close the session, or press Ctrl+D.
+- Each task is submitted as a single line.
 
 The default workspace is `./workspace`. Set `WORKSPACE_DIR` to a disposable checkout of the project you want the agents to work on.
 
