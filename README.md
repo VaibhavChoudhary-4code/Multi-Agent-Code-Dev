@@ -112,6 +112,7 @@ If Docker is unavailable, test execution returns `unavailable`; it does not sile
 |---|---|---|
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama endpoint |
 | `OLLAMA_MODEL` | `qwen2.5-coder:7b` | Model used by the agents |
+| `OLLAMA_NUM_CTX` | `8192` | Runtime context window requested from Ollama |
 | `WORKSPACE_DIR` | `./workspace` | Project directory the agents may read and modify |
 | `MAX_REVIEW_ITERATIONS` | `2` | Maximum review cycles |
 | `COMMAND_TIMEOUT_SECONDS` | `300` | Test execution timeout |
