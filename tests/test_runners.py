@@ -38,7 +38,7 @@ def test_node_project_selects_test_script(tmp_path):
     (tmp_path / "package.json").write_text(json.dumps({"scripts":{"test":"vitest run"}}), encoding="utf-8")
     command, ecosystem = detect_test_command(tmp_path)
     assert ecosystem == "node"
-    assert command == ["npm", "test", "--", "--run"]
+    assert command == ["npm", "test"]
 
 
 def test_go_project_selects_go_test(tmp_path):
