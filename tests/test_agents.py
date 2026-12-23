@@ -43,3 +43,36 @@ def test_developer_includes_prior_changes_even_when_not_selected(tmp_path, monke
     })
 
     assert "--- prior.py ---\nvalue = 'from earlier iteration'" in prompts[0]
+
+
+def test_file_change_parser_preserves_file_marker_inside_source(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "WORKSPACE_DIR", tmp_path)
+
+    changes = agents._parse_file_changes(
+        "FILE: example.py\n```python\ntext = 'FILE: this is source content'\n```"
+    )
+
+    assert changes == {"example.py": "text = 'FILE: this is source content'\n"}
+
+
+def test_file_change_parser_accepts_empty_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "WORKSPACE_DIR", tmp_path)
+
+    changes = agents._parse_file_changes("FILE: empty.txt\n```text\n```")
+
+    assert changes == {"empty.txt": ""}
+
+
+def test_file_change_parser_rejects_duplicate_paths(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "WORKSPACE_DIR", tmp_path)
+
+    output = (
+        "FILE: same.py\n```python\nfirst = 1\n```\n"
+        "FILE: same.py\n```python\nsecond = 2\n```"
+    )
+    try:
+        agents._parse_file_changes(output)
+    except ValueError as exc:
+        assert "duplicate file block" in str(exc)
+    else:
+        raise AssertionError("Duplicate file blocks must be rejected")
