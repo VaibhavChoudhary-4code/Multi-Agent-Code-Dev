@@ -3,18 +3,39 @@ from .graph import build_graph
 from .workspace import format_workspace_diff
 
 
+def read_task() -> str:
+    print("Enter your task. You can paste multiple lines.")
+    print("Finish by entering END on a line by itself.\n")
+    lines = []
+    while True:
+        try:
+            line = input()
+        except EOFError:
+            break
+        if line.strip() == "END":
+            break
+        lines.append(line)
+    return "\n".join(lines).strip()
+
+
 def main() -> None:
     WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
     print("Multi-Agent Code Dev")
     print("Workspace:", WORKSPACE_DIR)
     print("Use a disposable workspace. Review generated changes before merging or deploying.\n")
 
-    task = input("Describe the coding task: ").strip()
+    task = read_task()
     if not task:
         print("No task provided.")
         return
 
     result = build_graph().invoke({"task": task})
+    if result.get("analysis_report"):
+        print("\nREAD-ONLY PROJECT ANALYSIS\n")
+        print(result["analysis_report"])
+        print("\nNo workspace files were modified by this analysis run.")
+        return
+
     print("\nPROJECT ANALYSIS")
     print(result.get("project_context", "(not available)")[:5000])
     print("\nPLAN")
