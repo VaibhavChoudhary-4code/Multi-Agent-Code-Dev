@@ -6,7 +6,13 @@ from langchain_ollama import ChatOllama
 from .config import OLLAMA_BASE_URL, OLLAMA_MODEL
 from .project_analyzer import format_project_context
 from .state import CodingState
-from .tools import read_file, safe_path, select_relevant_files
+from .tools import (
+    read_file,
+    read_source_file,
+    safe_path,
+    select_relevant_files,
+    select_relevant_source_files,
+)
 from .workspace import apply_file_changes
 
 llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL, temperature=0)
@@ -39,11 +45,11 @@ def project_analyzer(state: CodingState) -> dict:
 
 
 def analysis_agent(state: CodingState) -> dict:
-    selected_files = select_relevant_files(state["task"], "read-only repository analysis")
+    selected_files = select_relevant_source_files(state["task"], "read-only repository analysis")
     snapshots = []
     for name in selected_files:
         try:
-            snapshots.append("--- " + name + " ---\n" + read_file(name)[:6000])
+            snapshots.append("--- " + name + " ---\n" + read_source_file(name)[:6000])
         except (OSError, UnicodeError, ValueError):
             continue
 

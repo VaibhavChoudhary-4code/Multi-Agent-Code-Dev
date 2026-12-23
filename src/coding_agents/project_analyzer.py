@@ -3,8 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .config import WORKSPACE_DIR
-from .tools import list_files, read_file
+from .config import SOURCE_DIR
+from .tools import list_source_files, read_source_file
 
 IMPORTANT_FILES = {
     "pyproject.toml", "requirements.txt", "package.json", "pom.xml",
@@ -14,7 +14,7 @@ IMPORTANT_FILES = {
 
 
 def analyze_project() -> dict:
-    files = list_files()
+    files = list_source_files()
     languages: dict[str, int] = {}
     for name in files:
         suffix = Path(name).suffix.lower() or "[no extension]"
@@ -24,12 +24,12 @@ def analyze_project() -> dict:
     for name in files:
         if Path(name).name in IMPORTANT_FILES:
             try:
-                key_files[name] = read_file(name)[:12000]
+                key_files[name] = read_source_file(name)[:12000]
             except (OSError, UnicodeError, ValueError):
                 continue
 
     return {
-        "root": str(WORKSPACE_DIR),
+        "root": str(SOURCE_DIR),
         "file_count": len(files),
         "files": files[:300],
         "languages": dict(sorted(languages.items(), key=lambda item: (-item[1], item[0]))),
