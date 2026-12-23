@@ -98,3 +98,19 @@ def test_go_project_selects_go_test(tmp_path):
     command, ecosystem = detect_test_command(tmp_path)
     assert ecosystem == "go"
     assert command == ["go", "test", "./..."]
+
+
+def test_node_project_rejects_non_string_package_manager(tmp_path):
+    (tmp_path / "package.json").write_text(
+        json.dumps({"packageManager": ["pnpm"], "scripts": {"test": "vitest run"}}),
+        encoding="utf-8",
+    )
+    assert detect_test_command(tmp_path) == (None, "node")
+
+
+def test_node_project_rejects_non_string_test_script(tmp_path):
+    (tmp_path / "package.json").write_text(
+        json.dumps({"packageManager": "npm@10.0.0", "scripts": {"test": True}}),
+        encoding="utf-8",
+    )
+    assert detect_test_command(tmp_path) == (None, "node")

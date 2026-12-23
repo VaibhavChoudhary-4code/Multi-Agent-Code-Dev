@@ -3,6 +3,7 @@ from __future__ import annotations
 import difflib
 import os
 import shutil
+import stat
 import tempfile
 from pathlib import Path
 
@@ -58,6 +59,7 @@ def format_workspace_diff(originals: dict[str, str | None]) -> str:
 
 def _atomic_write(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o644
     temporary = None
     try:
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as stream:
@@ -65,6 +67,7 @@ def _atomic_write(path: Path, content: str) -> None:
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
+        os.chmod(temporary, mode)
         os.replace(temporary, path)
     finally:
         if temporary is not None and temporary.exists():
@@ -88,12 +91,14 @@ def apply_file_changes(changes: dict[str, str], originals: dict[str, str | None]
     try:
         for name, content in changes.items():
             path = safe_path(name)
+            mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o644
             path.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as stream:
                 staged[name] = Path(stream.name)
                 stream.write(content)
                 stream.flush()
                 os.fsync(stream.fileno())
+            os.chmod(staged[name], mode)
 
         for name, temporary in staged.items():
             os.replace(temporary, safe_path(name))
