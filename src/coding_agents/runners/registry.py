@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def detect_test_command(root: Path, platform: str | None = None) -> tuple[list[str] | None, str]:
-    """Return a project-specific test command without guessing package managers."""
+    """Return a test command only when project metadata identifies one unambiguously."""
     platform = platform or sys.platform
 
     def wrapper_command(wrapper: Path, arguments: list[str]) -> list[str]:
@@ -32,23 +32,37 @@ def detect_test_command(root: Path, platform: str | None = None) -> tuple[list[s
             package = json.loads(package_json.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError):
             return None, "node"
-        scripts = package.get("scripts", {}) if isinstance(package, dict) else {}
+        if not isinstance(package, dict):
+            return None, "node"
+        scripts = package.get("scripts", {})
         if not isinstance(scripts, dict) or not scripts.get("test"):
             return None, "node"
-        package_manager = package.get("packageManager", "") if isinstance(package, dict) else ""
-        if package_manager.startswith("pnpm@") or (root / "pnpm-lock.yaml").is_file():
-            return ["pnpm", "test"], "node"
-        if package_manager.startswith("yarn@") or (root / "yarn.lock").is_file():
-            return ["yarn", "test"], "node"
-        if package_manager.startswith("npm@") or any((root / name).is_file() for name in ("package-lock.json", "npm-shrinkwrap.json")):
-            return ["npm", "test"], "node"
-        return None, "node"
+
+        declared = package.get("packageManager")
+        lockfiles = {
+            "npm": any((root / name).is_file() for name in ("package-lock.json", "npm-shrinkwrap.json")),
+            "yarn": (root / "yarn.lock").is_file(),
+            "pnpm": (root / "pnpm-lock.yaml").is_file(),
+        }
+        present = [manager for manager, exists in lockfiles.items() if exists]
+        if declared:
+            manager = declared.split("@", 1)[0]
+            if manager not in lockfiles:
+                return None, "node"
+            if present and (len(present) != 1 or present[0] != manager):
+                return None, "node"
+        elif len(present) == 1:
+            manager = present[0]
+        else:
+            return None, "node"
+
+        return [manager, "test"], "node"
 
     if (root / "go.mod").is_file():
         return ["go", "test", "./..."], "go"
 
     python_project = any((root / name).is_file() for name in ("pytest.ini", "tox.ini", "requirements.txt"))
-    python_project = python_project or any(root.glob("*.py")) or any(root.glob("**/*.py"))
+    python_project = python_project or any(root.glob("*.py")) or any((root / "tests").glob("*.py")) if (root / "tests").is_dir() else python_project or any(root.glob("*.py"))
     if python_project:
         return [sys.executable, "-m", "pytest", "-q"], "python"
 
