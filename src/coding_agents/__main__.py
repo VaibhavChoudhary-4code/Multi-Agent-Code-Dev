@@ -4,21 +4,11 @@ from .workspace import format_workspace_diff
 
 
 def read_task() -> str | None:
-    print("Enter your task. You can paste multiple lines.")
-    print("Finish the task with END. Enter EXIT or QUIT to close the session.\n")
-    lines = []
-    while True:
-        try:
-            line = input("> " if not lines else "")
-        except EOFError:
-            return None
-
-        command = line.strip().lower()
-        if not lines and command in {"exit", "quit"}:
-            return None
-        if line.strip() == "END":
-            return "\n".join(lines).strip()
-        lines.append(line)
+    try:
+        task = input("Task (EXIT or QUIT to close): ").strip()
+    except EOFError:
+        return None
+    return None if task.lower() in {"exit", "quit"} else task
 
 
 def print_result(result: dict) -> None:
@@ -55,7 +45,7 @@ def main() -> None:
     WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
     print("Multi-Agent Code Dev")
     print("Workspace:", WORKSPACE_DIR)
-    print("Use a disposable workspace. Review generated changes before merging or deploying.\n")
+    print("Enter one task per line. Press Enter to run it; use EXIT or QUIT to close.\n")
 
     graph = build_graph()
     while True:
@@ -64,7 +54,6 @@ def main() -> None:
             print("\nExiting Multi-Agent Code Dev.")
             return
         if not task:
-            print("No task provided. Please enter a task or EXIT to close the session.\n")
             continue
 
         try:
