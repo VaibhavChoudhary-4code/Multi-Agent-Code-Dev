@@ -13,4 +13,5 @@ def test_docker_command_applies_isolation_controls(tmp_path):
     assert "--pids-limit" in command
     assert "--memory" in command
     assert "--cpus" in command
-    assert command[-3:] == ["python:3.11-slim", "python", "-m"] or "python:3.11-slim" in command
+    image_index = command.index("python:3.11-slim")
+    assert command[image_index + 1:] == ["python", "-m", "pytest", "-q"]
