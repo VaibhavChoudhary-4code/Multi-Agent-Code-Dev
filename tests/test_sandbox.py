@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from coding_agents.runners.sandbox import build_docker_command
 
 
