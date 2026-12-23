@@ -6,7 +6,7 @@ from langchain_ollama import ChatOllama
 from .config import OLLAMA_BASE_URL, OLLAMA_MODEL
 from .project_analyzer import format_project_context
 from .state import CodingState
-from .tools import list_files, read_file, write_file
+from .tools import list_files, read_file, safe_path, write_file
 
 llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL, temperature=0)
 
@@ -79,6 +79,7 @@ def developer(state: CodingState) -> dict:
     )
 
     changed = []
+    original_files = dict(state.get("original_files", {}))
     current = None
     lines = []
     fenced = False
@@ -86,6 +87,11 @@ def developer(state: CodingState) -> dict:
     def flush():
         nonlocal current, lines
         if current is not None:
+            path = safe_path(current)
+            if current not in original_files:
+                original_files[current] = (
+                    path.read_text(encoding="utf-8") if path.is_file() else None
+                )
             write_file(current, "\n".join(lines).rstrip() + "\n")
             changed.append(current)
         current, lines = None, []
@@ -106,7 +112,7 @@ def developer(state: CodingState) -> dict:
     flush()
     if not changed:
         raise ValueError("Developer returned no parseable file changes")
-    return {"changed_files": changed}
+    return {"changed_files": changed, "original_files": original_files}
 
 
 def reviewer(state: CodingState) -> dict:
