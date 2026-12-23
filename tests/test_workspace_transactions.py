@@ -31,6 +31,8 @@ def test_apply_file_changes_rolls_back_if_replace_fails(tmp_path, monkeypatch):
 
     assert first.read_text(encoding="utf-8") == "before"
     assert not (tmp_path / "second.txt").exists()
+
+
 def test_apply_file_changes_preserves_executable_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(tools, "WORKSPACE_DIR", tmp_path)
     script = tmp_path / "run.sh"
