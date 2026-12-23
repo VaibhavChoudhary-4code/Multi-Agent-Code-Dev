@@ -62,7 +62,9 @@ def detect_test_command(root: Path, platform: str | None = None) -> tuple[list[s
         return ["go", "test", "./..."], "go"
 
     python_project = any((root / name).is_file() for name in ("pytest.ini", "tox.ini", "requirements.txt"))
-    python_project = python_project or any(root.glob("*.py")) or any((root / "tests").glob("*.py")) if (root / "tests").is_dir() else python_project or any(root.glob("*.py"))
+    python_project = python_project or any(root.glob("*.py"))
+    tests_dir = root / "tests"
+    python_project = python_project or (tests_dir.is_dir() and any(tests_dir.glob("*.py")))
     if python_project:
         return [sys.executable, "-m", "pytest", "-q"], "python"
 
