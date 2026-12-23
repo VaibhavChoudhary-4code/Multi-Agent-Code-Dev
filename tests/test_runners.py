@@ -12,7 +12,7 @@ def test_python_project_selects_pytest(tmp_path):
     (tmp_path / "app.py").write_text("print('hello')", encoding="utf-8")
     command, ecosystem = detect_test_command(tmp_path)
     assert ecosystem == "python"
-    assert command[-2:] == ["-m", "pytest"]
+    assert command[1:3] == ["-m", "pytest"]
 
 
 def test_maven_project_selects_maven(tmp_path):
