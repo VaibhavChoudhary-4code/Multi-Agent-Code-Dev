@@ -10,4 +10,6 @@ class CodingState(TypedDict, total=False):
     approved: bool
     iteration: int
     changed_files: list[str]
+    original_files: dict[str, str | None]
+    rolled_back: bool
     final_summary: str
