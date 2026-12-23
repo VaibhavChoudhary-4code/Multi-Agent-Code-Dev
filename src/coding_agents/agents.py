@@ -4,6 +4,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_ollama import ChatOllama
 
 from .config import OLLAMA_BASE_URL, OLLAMA_MODEL
+from .project_analyzer import format_project_context
 from .state import CodingState
 from .tools import list_files, read_file, write_file
 
@@ -32,31 +33,37 @@ def project_guidelines() -> str:
         return DEFAULT_GUIDELINES
 
 
+def project_analyzer(state: CodingState) -> dict:
+    return {"project_context": format_project_context()}
+
+
 def planner(state: CodingState) -> dict:
     plan = ask(
-        "You are a senior software architect. Create a concise ordered plan, identify files "
-        "and tests. Do not write code.",
-        "Task:\n" + state["task"] + "\nWorkspace files:\n" + str(list_files()),
+        "You are a senior software architect. Create a concise ordered plan based on the "
+        "actual project structure and conventions. Identify files and tests. Do not write code.",
+        "Task:\n" + state["task"] + "\nProject analysis:\n" + state.get("project_context", ""),
     )
     return {"plan": plan, "iteration": 0, "approved": False, "review_feedback": ""}
 
 
 def developer(state: CodingState) -> dict:
     snapshots = []
-    for name in list_files()[:25]:
+    for name in list_files()[:40]:
         try:
-            snapshots.append("--- " + name + " ---\n" + read_file(name)[:10000])
+            snapshots.append("--- " + name + " ---\n" + read_file(name)[:12000])
         except (OSError, UnicodeError, ValueError):
             continue
 
     prompt = (
         "Project guidelines:\n"
         + project_guidelines()
+        + "\nProject analysis:\n"
+        + state.get("project_context", "")
         + "\nTask:\n"
         + state["task"]
         + "\nPlan:\n"
         + state["plan"]
-        + "\nReviewer feedback:\n"
+        + "\nReviewer and test feedback:\n"
         + state.get("review_feedback", "")
         + "\nCurrent files:\n"
         + "\n".join(snapshots)
@@ -64,10 +71,10 @@ def developer(state: CodingState) -> dict:
         "No explanations, absolute paths, or parent-directory traversal."
     )
     output = ask(
-        "You are a careful software engineer working on a real codebase. Follow the project "
-        "guidelines exactly. Write natural, idiomatic code that a teammate can understand and "
-        "maintain. Avoid unnecessary comments, boilerplate, over-engineering, and unrelated "
-        "formatting changes. Make the smallest complete change and include tests when appropriate.",
+        "You are a careful software engineer working on a real codebase. Follow project "
+        "guidelines and existing conventions. Write natural, idiomatic code. Avoid unnecessary "
+        "comments, boilerplate, over-engineering, and unrelated formatting changes. Make the "
+        "smallest complete change and include tests when appropriate.",
         prompt,
     )
 
@@ -108,20 +115,24 @@ def reviewer(state: CodingState) -> dict:
         content.append("--- " + name + " ---\n" + read_file(name))
 
     review = ask(
-        "You are a strict but practical senior code reviewer. Follow the project guidelines. "
-        "Check correctness, edge cases, security, consistency, readability, and task completion. "
+        "You are a strict but practical senior code reviewer. Check correctness, edge cases, "
+        "security, consistency, readability, task completion, and the actual test result. "
         "Reject unnecessary comments, boilerplate, over-engineering, and unrelated changes. "
-        "End with exactly VERDICT: APPROVED or VERDICT: CHANGES_REQUESTED.",
+        "Approve only if the implementation meets the task and tests passed, or tests were "
+        "explicitly not applicable. End with exactly VERDICT: APPROVED or "
+        "VERDICT: CHANGES_REQUESTED.",
         "Project guidelines:\n"
         + project_guidelines()
         + "\nTask:\n"
         + state["task"]
         + "\nPlan:\n"
         + state["plan"]
-        + "\nChanges:\n"
-        + "\n".join(content),
+        + "\nChanged files:\n"
+        + "\n".join(content)
+        + "\nAutomated test result:\n"
+        + str(state.get("test_result", {})),
     )
-    approved = "VERDICT: APPROVED" in review
+    approved = review.strip().endswith("VERDICT: APPROVED")
     return {
         "review_feedback": review,
         "approved": approved,
