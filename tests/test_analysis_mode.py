@@ -19,9 +19,17 @@ def test_coding_request_keeps_developer_workflow():
     assert route_after_project_analysis({"task": task}) == "planner"
 
 
-def test_analysis_agent_returns_report(monkeypatch):
-    monkeypatch.setattr(agents, "select_relevant_files", lambda task, plan: ["README.md"])
-    monkeypatch.setattr(agents, "read_file", lambda name: "# Project documentation")
+def test_analysis_agent_reads_selected_files_from_source(monkeypatch):
+    selected = []
+    read = []
+    monkeypatch.setattr(
+        agents, "select_relevant_source_files",
+        lambda task, plan: selected.append((task, plan)) or ["README.md"],
+    )
+    monkeypatch.setattr(
+        agents, "read_source_file",
+        lambda name: read.append(name) or "# Project documentation",
+    )
     monkeypatch.setattr(agents, "ask", lambda system, prompt: "Structured read-only report")
 
     result = agents.analysis_agent({
@@ -30,3 +38,5 @@ def test_analysis_agent_returns_report(monkeypatch):
     })
 
     assert result == {"analysis_report": "Structured read-only report"}
+    assert selected == [("Analyse the repository. Do not modify any files.", "read-only repository analysis")]
+    assert read == ["README.md"]
