@@ -6,7 +6,8 @@ from langchain_ollama import ChatOllama
 from .config import OLLAMA_BASE_URL, OLLAMA_MODEL
 from .project_analyzer import format_project_context
 from .state import CodingState
-from .tools import read_file, safe_path, select_relevant_files, write_file
+from .tools import read_file, safe_path, select_relevant_files
+from .workspace import apply_file_changes
 
 llm = ChatOllama(model=OLLAMA_MODEL, base_url=OLLAMA_BASE_URL, temperature=0)
 
@@ -120,21 +121,7 @@ def developer(state: CodingState) -> dict:
             path = safe_path(name)
             original_files[name] = path.read_text(encoding="utf-8") if path.is_file() else None
 
-    written = []
-    try:
-        for name, file_content in changes.items():
-            write_file(name, file_content)
-            written.append(name)
-    except Exception:
-        for name in reversed(written):
-            path = safe_path(name)
-            original = original_files[name]
-            if original is None:
-                if path.exists():
-                    path.unlink()
-            else:
-                path.write_text(original, encoding="utf-8")
-        raise
+    apply_file_changes(changes, original_files)
 
     return {"changed_files": list(changes), "original_files": original_files}
 
